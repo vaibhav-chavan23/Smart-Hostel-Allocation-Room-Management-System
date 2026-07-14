@@ -1,0 +1,170 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Student {
+  id             Int             @id @default(autoincrement())
+  name           String          @db.VarChar(100)
+  email          String          @unique @db.VarChar(150)
+  passwordHash   String          @db.VarChar(255)
+  cgpa           Decimal         @db.Decimal(4, 2)
+  branch         String          @db.VarChar(50)
+  role           String          @default("student") @db.VarChar(10)
+  createdAt      DateTime        @default(now())
+  memberships    GroupMember[]
+  groupsLed      Group[]
+  vacateRequests VacateRequest[]
+  joinRequests   JoinRequest[]
+  invitations    GroupInvitation[]
+
+  @@index([email], map: "idx_students_email")
+  @@map("students")
+}
+
+model Group {
+  id             Int              @id @default(autoincrement())
+  groupCode      String           @unique @db.VarChar(10)
+  leaderId       Int
+  status         String           @default("FORMING") @db.VarChar(30)
+  createdAt      DateTime         @default(now())
+  allocation     Allocation?
+  members        GroupMember[]
+  leader         Student          @relation(fields: [leaderId], references: [id])
+  preferences    RoomPreference[]
+  vacateRequests VacateRequest[]
+  waitingList    WaitingList?
+  joinRequests   JoinRequest[]
+  invitations    GroupInvitation[]
+
+  @@map("groups")
+}
+
+model GroupMember {
+  groupId   Int
+  studentId Int
+  joinedAt  DateTime @default(now())
+  group     Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@id([groupId, studentId])
+  @@index([studentId], map: "idx_group_members_student_id")
+  @@index([groupId], map: "idx_group_members_group_id")
+  @@map("group_members")
+}
+
+model Hostel {
+  id     Int    @id @default(autoincrement())
+  name   String @unique @db.VarChar(100)
+  gender String @db.VarChar(10)
+  rooms  Room[]
+
+  @@map("hostels")
+}
+
+model Room {
+  id          Int              @id @default(autoincrement())
+  hostelId    Int
+  roomNumber  String           @db.VarChar(10)
+  capacity    Int              @default(4)
+  status      String           @default("available") @db.VarChar(20)
+  allocation  Allocation?
+  preferences RoomPreference[]
+  hostel      Hostel           @relation(fields: [hostelId], references: [id])
+
+  @@unique([hostelId, roomNumber])
+  @@index([hostelId], map: "idx_rooms_hostel_id")
+  @@index([status], map: "idx_rooms_status")
+  @@map("rooms")
+}
+
+model RoomPreference {
+  id              Int   @id @default(autoincrement())
+  groupId         Int
+  roomId          Int
+  preferenceOrder Int
+  group           Group @relation(fields: [groupId], references: [id])
+  room            Room  @relation(fields: [roomId], references: [id])
+
+  @@unique([groupId, preferenceOrder])
+  @@unique([groupId, roomId])
+  @@index([groupId], map: "idx_preferences_group_id")
+  @@map("room_preferences")
+}
+
+model Allocation {
+  id          Int      @id @default(autoincrement())
+  groupId     Int      @unique
+  roomId      Int      @unique
+  allocatedAt DateTime @default(now())
+  allocatedBy String   @default("system") @db.VarChar(20)
+  group       Group    @relation(fields: [groupId], references: [id])
+  room        Room     @relation(fields: [roomId], references: [id])
+
+  @@map("allocations")
+}
+
+model WaitingList {
+  id       Int      @id @default(autoincrement())
+  groupId  Int      @unique
+  position Int      @unique
+  addedAt  DateTime @default(now())
+  group    Group    @relation(fields: [groupId], references: [id])
+
+  @@index([position], map: "idx_waiting_list_position")
+  @@map("waiting_list")
+}
+
+model VacateRequest {
+  id          Int       @id @default(autoincrement())
+  groupId     Int
+  requestedBy Int
+  reason      String?
+  status      String    @default("pending") @db.VarChar(20)
+  requestedAt DateTime  @default(now())
+  resolvedAt  DateTime?
+  group       Group     @relation(fields: [groupId], references: [id])
+  student     Student   @relation(fields: [requestedBy], references: [id])
+
+  @@index([status], map: "idx_vacate_requests_status")
+  @@map("vacate_requests")
+}
+
+model ActivityLog {
+  id          Int      @id @default(autoincrement())
+  eventType   String   @db.VarChar(50)
+  description String
+  createdAt   DateTime @default(now())
+
+  @@map("activity_log")
+}
+
+model JoinRequest {
+  id        Int      @id @default(autoincrement())
+  groupId   Int
+  studentId Int
+  status    String   @default("PENDING") @db.VarChar(20)
+  createdAt DateTime @default(now())
+  group     Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([status], map: "idx_join_requests_status")
+  @@map("join_requests")
+}
+
+model GroupInvitation {
+  id        Int      @id @default(autoincrement())
+  groupId   Int
+  studentId Int
+  status    String   @default("PENDING") @db.VarChar(20)
+  createdAt DateTime @default(now())
+  group     Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([status], map: "idx_group_invitations_status")
+  @@map("group_invitations")
+}

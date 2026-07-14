@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "students" ALTER COLUMN "cgpa" SET DATA TYPE DECIMAL(4,2);
